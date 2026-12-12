@@ -5,6 +5,7 @@
 
 #include "geometrycentral/utilities/utilities.h"
 #include "happly.h"
+#include <Eigen/src/Core/MathFunctions.h>
 #include <Eigen/src/Core/arch/Default/Half.h>
 
 namespace geometrycentral {
@@ -999,7 +1000,6 @@ void FlipEdgeNetwork::shortenWhilePossible(size_t &nIterations, double &currentL
 //@return : if we removed any edges
 bool FlipEdgeNetwork::removeUnsolvableSegments(size_t &nIterations, double &currentLength, const std::function<bool()> &exceededConstraints, bool doLengthUpdate) {
 	SegmentID UNUSED;
-	SegmentID currID;
 
 	bool needsFurtherShortening = false;
   for (auto& epPtr : paths) {
@@ -1012,6 +1012,7 @@ bool FlipEdgeNetwork::removeUnsolvableSegments(size_t &nIterations, double &curr
 		}
 
 		SegmentID finalSegmentID = epPtr->getLastHalfedgeID();
+		SegmentID currID;
 		Halfedge nextHe;
 		std::tie(nextHe, currID, UNUSED) = epPtr->pathHeInfo[finalSegmentID];
 
@@ -1027,15 +1028,15 @@ bool FlipEdgeNetwork::removeUnsolvableSegments(size_t &nIterations, double &curr
 			if (nextID != INVALID_IND) {
 
 				SegmentID nextNextID;
-				Halfedge nextNextHe;
 				std::tie(nextHe, UNUSED, nextNextID) = epPtr->pathHeInfo[nextID];
 
+				//If these are the same edge, it is erroneous!
 				// If middle vertex is marked, we aren't allowed to delete this segment, even if it is erroneous
-				if(nextID != INVALID_IND && currHe == nextHe.twin() && ! isMarkedVertex[nextHe.vertex()]) {
+				if(nextID != INVALID_IND && currHe == nextHe.twin() && !isMarkedVertex[nextHe.vertex()]) {
+
 					needsFurtherShortening = true;
 
-
-					// == Remove walkID-nextID edge without replacing with new edges
+					// == Remove walkID-nextID wedge without replacing with new edges
 
 					//since we are popping a single edge and its twin, we don't have to care about turning order!
 					popOutsideSegment(currHe);
@@ -1054,14 +1055,12 @@ bool FlipEdgeNetwork::removeUnsolvableSegments(size_t &nIterations, double &curr
 						addToWedgeAngleQueue({epPtr.get(), nextNextID});
 					}
 
-					// TODO: don't do this if we aren't checking length?
 					if(doLengthUpdate) {
 						currentLength -= 2 * tri->edgeLengths[currHe.edge()];
 					}
 
 					nIterations++;
-
-				} //~if adjacent edges are twins
+				} //~if adjacent edges are twins and not marked
 			} // ~if no next id
 
 			currID = prevID;
